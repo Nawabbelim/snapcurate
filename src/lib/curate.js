@@ -1,4 +1,5 @@
 import { BORING, SUBJECT, JUNK } from "./prompts.js";
+import { matchColor, colorFit } from "./colorLogic.js";
 import {
   SETS,
   CATEGORY_RULES,
@@ -109,7 +110,10 @@ export const CATS = [
   ai: !!(CATEGORY_RULES[c.id].include || CATEGORY_RULES[c.id].ai),
 }));
 const TH = {
-  color: (p) => 0.3 + 0.7 * Math.min(1, p.sat * 1.6),
+  color: (p, o) =>
+    p.colors && o && o.hue >= 0
+      ? 0.3 + 0.7 * Math.min(1, colorFit(p.colors, HUES[o.hue]) / 0.3)
+      : 0.3 + 0.7 * Math.min(1, p.sat * 1.6),
   pastel: (p) =>
     p.hasModel ? Math.min(1, (p.mood.pastel || 0) * 1.5 + 0.1) : p.L,
   moody: (p) => p.mood.moody || 0,
@@ -193,8 +197,10 @@ function why(p, id, cfg, t, opts, cutVal, b) {
   if (id === "color") {
     if (opts.hue === -1) {
       if (!p.neutral) return "Not black & white / neutral";
-    } else if (p.neutral || p.hue !== opts.hue)
-      return `Colour is not ${HUES[opts.hue]}`;
+    } else {
+      const m = matchColor(p.colors, HUES[opts.hue], t);
+      if (!m.ok) return m.why || `Colour is not ${HUES[opts.hue]}`;
+    }
   }
   const fr = cfg.faceRules;
   if (fr && t === 0 && F) {
@@ -259,7 +265,7 @@ export function curate(photos, id, o) {
           (s, [k, w]) => s + w * S(p, [k]),
           0,
         )
-      : TH[id](p);
+      : TH[id](p, opts);
   const fw = cfg.include ? rc.faceWeight || 0 : 0;
   const rank = (a) =>
     diverse && !cfg.include

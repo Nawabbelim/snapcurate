@@ -2,6 +2,7 @@ const ld=s=>new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=
 import {SUBJECT,JUNK,MOOD,BEAUTY,FACE} from './prompts.js';
 import {GLOBAL_PIXEL as GP,RANKING} from '../rules.config.js';
 import {faceInfo} from './face.js';
+import {analyzeColors} from './colorLogic.js';
 let clip,clipErr='',loading=null,skipFn=null;
 const subs=new Set();
 const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
@@ -78,7 +79,7 @@ export async function analyze(file,id){
   const hd=hx.getImageData(0,0,8,8).data,gs=[];for(let i=0;i<64;i++)gs.push(hd[i*4]*.3+hd[i*4+1]*.59+hd[i*4+2]*.11);
   const av=gs.reduce((a,b)=>a+b)/64,hash=gs.map(t=>t>av?1:0).join('');
   const L=sL/n,S=sS/n,ar=W0/H0,minSide=Math.min(W0,H0);
-  const neutral=S<.1||mono/n>.9,hue=bins.indexOf(Math.max(...bins));
+  const colors=analyzeColors(d,w,h),neutral=mono/n>.9||colors.chroma<.08,hue=colors.dominantIdx>=0?colors.dominantIdx:bins.indexOf(Math.max(...bins));
   // ---- junk detection: screenshots, QR codes, flat graphics, posters, blurry/dark shots
   const junk=[];
   if(JUNK_NAME.test(file.name))junk.push('looks like a screenshot/poster by name');
@@ -97,5 +98,5 @@ export async function analyze(file,id){
   const cm=await loadClip();let cl=null;
   if(cm){try{cl=await cm.run(img)}catch(e){console.warn('AI skipped one photo:',file.name,e)}}
   let face=null;try{face=await faceInfo(img)}catch{}
-  return{id,name:file.name,face,fq:cl?cl.fq:.5,src,w:W0,h:H0,q,L,sat:S,hue,neutral,mono:mono/n,green:green/n,skin:skin/n,warm:warm/n,std,hash,junk,hasModel:!!cl,main:cl?cl.main:{},mood:cl?cl.mood:{},pb:cl?cl.pb:.5};
+  return{id,name:file.name,face,fq:cl?cl.fq:.5,src,w:W0,h:H0,q,L,sat:S,hue,colors:{cover:colors.cover,chroma:colors.chroma,skin:colors.skin,dominant:colors.dominant},neutral,mono:mono/n,green:green/n,skin:skin/n,warm:warm/n,std,hash,junk,hasModel:!!cl,main:cl?cl.main:{},mood:cl?cl.mood:{},pb:cl?cl.pb:.5};
 }
